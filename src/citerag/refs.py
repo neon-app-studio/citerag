@@ -17,19 +17,22 @@ ALIASES = {
     "mrk": "MRK", "lk": "LUK", "jn": "JHN", "jhn": "JHN", "rm": "ROM", "phil": "PHP",
     "php": "PHP", "phlm": "PHM", "philem": "PHM", "jas": "JAS", "jam": "JAS", "1jn": "1JN",
     "2jn": "2JN", "3jn": "3JN", "jud": "JUD", "rev": "REV", "revelations": "REV",
-    "1thess": "1TH", "2thess": "2TH",
+    "1thess": "1TH", "2thess": "2TH", "songsofsolomon": "SNG",
 }
 _ORDINALS = {"i": "1", "ii": "2", "iii": "3", "first": "1", "second": "2", "third": "3",
              "1st": "1", "2nd": "2", "3rd": "3"}
+SINGLE_CHAPTER = {"OBA", "PHM", "2JN", "3JN", "JUD"}  # books with one chapter: "Jude 5" means verse 5
 _PREFIX = r"(?:[123]|iii|ii|i|first|second|third|1st|2nd|3rd)"
 _BOOK = rf"(?:{_PREFIX}\s*)?[a-z][a-z.]*(?:\s+of\s+[a-z]+)?"
 _NUM = r"\d{1,3}(?!\d)"
 REF_RE = re.compile(
-    rf"(?P<book>{_BOOK})\s*(?P<ch>{_NUM})(?:\s*:\s*(?P<v1>{_NUM})(?:\s*[-\u2013]\s*(?P<v2>{_NUM}))?)?",
+    rf"(?P<book>{_BOOK})\s*(?P<ch>{_NUM})"
+    rf"(?:\s*:\s*(?P<v1>{_NUM})(?:\s*[-\u2013]\s*(?P<v2>{_NUM}))?|\s*[-\u2013]\s*(?P<c2>{_NUM}))?",
     re.IGNORECASE,
 )
 CITATION_RE = re.compile(r"\[([^\[\]]{2,80})\]")
 _LOOKS_LIKE_CITATION = re.compile(r"\d+\s*:\s*\d+")
+_VERSES_ONLY = re.compile(r"(\d{1,3})(?:\s*[-\u2013]\s*(\d{1,3}))?")
 
 
 @dataclass(frozen=True)
@@ -90,8 +93,13 @@ class RefParser:
         code = self.resolve_book(m.group("book"))
         if code is None:
             return None
-        v1, v2 = m.group("v1"), m.group("v2")
-        return Ref(code, int(m.group("ch")), int(v1) if v1 else None, int(v2) if v2 else None)
+        ch, v1, v2 = int(m.group("ch")), m.group("v1"), m.group("v2")
+        if code in SINGLE_CHAPTER and v1 is None and ch > 1:
+            # "Jude 5" / "Jude 3-5": the number is a verse, since the book has only one chapter
+            v1, v2, ch = str(ch), m.group("c2"), 1
+        if v1 and v2 and int(v2) < int(v1):  # "John 3:18-16": assume the user swapped them
+            v1, v2 = v2, v1
+        return Ref(code, ch, int(v1) if v1 else None, int(v2) if v2 else None)
 
     def find(self, text: str) -> list[Ref]:
         """All references in free text, tolerating false starts like "in 1 Corinthians 13"."""
@@ -137,7 +145,16 @@ def extract_citations(text: str, parser: RefParser) -> list[Citation]:
         raw = m.group(1)
         if not _LOOKS_LIKE_CITATION.search(raw):
             continue
-        refs = [r for part in re.split(r"[;,](?=\s*(?:[123]\s*)?[A-Za-z])", raw)
-                if (r := parser.parse(part)) is not None and r.v_start is not None]
+        refs: list[Ref] = []
+        for part in re.split(r"[;,]", raw):
+            ref = parser.parse(part)
+            if ref is not None and ref.v_start is not None:
+                refs.append(ref)
+            elif refs and (m := _VERSES_ONLY.fullmatch(part.strip())):
+                # "Psalm 23:1, 3": a bare verse number continues the previous chapter
+                v1, v2 = int(m.group(1)), int(m.group(2)) if m.group(2) else None
+                if v2 is not None and v2 < v1:
+                    v1, v2 = v2, v1
+                refs.append(Ref(refs[-1].book, refs[-1].chapter, v1, v2))
         out.append(Citation(raw, refs))
     return out
