@@ -1,6 +1,6 @@
 # Design decisions
 
-Each decision lists what was chosen, what else was considered, the tradeoff, and the measurement behind it. Unless noted, numbers are from the held-out **test** split (45 answerable, 15 out-of-scope questions); choices were made on the **dev** split.
+Each decision lists what was chosen, what else was considered, the tradeoff, and the measurement behind it. Unless noted, numbers are from the held-out **test** split (170 questions: 129 answerable, 41 out-of-scope); choices were made on the **dev** split (133). The question set grew from 107 to 303 questions on Dec 11, 2026 and every number here was re-measured; most dropped (README, "What changed").
 
 ## 1. Corpus and cleaning
 
@@ -12,12 +12,12 @@ Each decision lists what was chosen, what else was considered, the tradeoff, and
 
 | Option | Test Hit@5 (hybrid + rerank + router) | MRR |
 |---|---|---|
-| **Verse** (chosen, with search aid) | **0.822** | **0.715** |
-| Verse, no aid | 0.733 | 0.642 |
-| 3-verse window, 1-verse overlap | 0.711 | 0.399 |
-| Window + aid | 0.733 | 0.473 |
+| **Verse** (chosen, with search aid) | **0.674** | **0.573** |
+| Verse, no aid | 0.620 | 0.520 |
+| 3-verse window, 1-verse overlap | 0.636 | 0.365 |
+| Window + aid | 0.636 | 0.402 |
 
-Verses are the unit people cite, so a verse chunk makes every citation exact. Windows carry more context per chunk but blur the ranking (the right verse shares a slot with two others) and were worse on every retriever. Comparison is in verse units (window hits flattened to verses), so both use the same amount of text at each k.
+Verses are the unit people cite, so a verse chunk makes every citation exact. Windows carry more context per chunk but blur the ranking (the right verse shares a slot with two others). Windows were worse on Hit@1 and MRR in every row and worse on Hit@5 in every row except the no-aid router row (0.636 vs 0.620). Comparison is in verse units (window hits flattened to verses), so both use the same amount of text at each k.
 
 What windows were good for (context) is recovered at generation time instead: each retrieved verse is widened to ±2 neighbours before it goes to the LLM (section 7).
 
@@ -27,10 +27,10 @@ The KJV is 17th-century English; questions are modern. "How should I deal with w
 
 | Hybrid + rerank + router | Hit@5 | Recall@10 | MRR |
 |---|---|---|---|
-| KJV only | 0.733 | 0.596 | 0.642 |
-| KJV + BSB search aid | **0.822** | **0.650** | **0.715** |
+| KJV only | 0.620 | 0.525 | 0.520 |
+| KJV + BSB search aid | **0.674** | **0.577** | **0.573** |
 
-On dev: Hit@5 0.611 → 0.667. Cost: index build time 81 s → 317 s; query latency unchanged in practice.
+On dev: Hit@5 0.608 → 0.657. Cost: index build time 81 s → 317 s; query latency unchanged in practice.
 
 ## 4. Embedding model: BAAI/bge-small-en-v1.5
 
@@ -46,16 +46,16 @@ On dev: Hit@5 0.611 → 0.667. Cost: index build time 81 s → 317 s; query late
 
 | Verse + aid, test | Hit@1 | Hit@5 | MRR | ms/query |
 |---|---|---|---|---|
-| Dense only | 0.444 | 0.733 | 0.579 | 26 |
-| BM25 only | 0.378 | 0.644 | 0.482 | 30 |
-| Hybrid (RRF, k=60) | 0.467 | 0.778 | 0.589 | 70 |
-| Hybrid + rerank | 0.578 | 0.778 | 0.670 | 310 |
-| + reference router | **0.622** | **0.822** | **0.715** | 336 |
+| Dense only | 0.341 | 0.550 | 0.438 | 18 |
+| BM25 only | 0.295 | 0.496 | 0.382 | 33 |
+| Hybrid (RRF, k=60) | 0.349 | 0.566 | 0.448 | 51 |
+| Hybrid + rerank | 0.426 | 0.643 | 0.529 | 235 |
+| + reference router | **0.481** | **0.674** | **0.573** | 235 |
 
 - **BM25** catches exact names and rare words (Melchizedek, gopher wood); **dense** catches meaning. **Reciprocal Rank Fusion** merges the two rankings by rank only (score = Σ 1/(60 + rank)), so their incompatible score scales don't matter and there are no weights to tune.
-- **Cross-encoder rerank** (cross-encoder/ms-marco-MiniLM-L-6-v2, 22M params): reads question and verse together, which is more accurate than comparing two separate vectors. Applied to the top 30 fused candidates only, because it is slow: it took query time from 70 to 310 ms in this setup. It mostly improves the *order* (Hit@1 +0.111, MRR +0.081 on test) rather than Hit@5.
-- **Reference router:** "Romans 8:28" or "Phil 4:13" is parsed (book aliases, ordinals, ranges) and fetched directly; reference questions hit 1.000. A reference to a verse that doesn't exist ("Genesis 51:1") is refused without any model call. Chapter-only references ("Psalm 23") add that chapter's verses to the reranker's pool.
-- Honest note: on the 12-chapter CI fixture (18 questions), reranking *lowered* Hit@5 (0.778 → 0.722). The reranker was trained on web search and is not tuned for archaic text; the full-corpus gain is real but modest.
+- **Cross-encoder rerank** (cross-encoder/ms-marco-MiniLM-L-6-v2, 22M params): reads question and verse together, which is more accurate than comparing two separate vectors. Applied to the top 30 fused candidates only, because it is slow: it took query time from 51 to 235 ms in this setup. On test it improves the order (Hit@1 +0.077, MRR +0.081) and also Hit@5 (+0.077).
+- **Reference router:** "Romans 8:28" or "Phil 4:13" is parsed (book aliases, ordinals, ranges) and fetched directly; reference questions hit 1.000 (18 of 18 on test). A reference to a verse that doesn't exist ("Genesis 51:1") is refused without any model call. Chapter-only references ("Psalm 23") add that chapter's verses to the reranker's pool.
+- Honest note: on the 12-chapter CI fixture (now 26 questions; it was 18 before the expansion), reranking left Hit@5 unchanged (0.769 → 0.769; it had lowered it, 0.778 → 0.722, on the earlier 18). The reranker was trained on web search and is not tuned for archaic text; the full-corpus gain is real but modest.
 
 ## 7. Context for the LLM: top 8 verses, each widened ±2
 
@@ -63,26 +63,26 @@ Retrieval stays precise at verse level; the model sees the surrounding lines ("s
 
 | | test ±0 | test ±2 | dev ±0 | dev ±2 |
 |---|---|---|---|---|
-| Answerable answered | 0.844 | **0.911** | 0.806 | **0.889** |
-| Refusal precision | 0.682 | **0.789** | 0.611 | **0.733** |
-| NLI sentence entailment | **0.960** | 0.833 | **0.811** | 0.727 |
-| Latency p50 (ms) | 1741 | 1979 | 1743 | 1808 |
+| Answerable answered | 0.783 | **0.876** | 0.804 | **0.902** |
+| Refusal precision | 0.594 | **0.719** | 0.608 | **0.756** |
+| NLI sentence entailment | **0.847** | 0.829 | **0.824** | 0.680 |
+| Latency p50 (ms) | 1717 | 1772 | 1677 | 1742 |
 
 Tradeoff accepted: more questions answered (e.g. "Who climbed a tree to see Jesus?" now gets verse 19:2 that names Zacchaeus), at the cost of lower NLI scores and broader range citations ("[Matthew 26:13-17]"). The spot-check found the NLI drop is mostly scoring noise rather than unsupported claims (see results/SPOTCHECK.md).
 
 ## 8. Refusal: three layers
 
-1. **Score gate before the LLM.** Policy: the strictest threshold on the top rerank score that blocks **zero** answerable dev questions (threshold −8.935). A question wrongly blocked here is lost, while one let through still faces the next two layers. Result: dev 6/10 out-of-scope caught, 0/30 wrongly blocked; **test 1/14 caught, 0/39 wrongly blocked**. The gate generalised poorly; it is a cheap pre-filter, not the main defence. The alternative (best dev balanced accuracy, threshold −1.430) caught 9/14 on test but wrongly blocked 9/39, so it was rejected.
-2. **Model refusal.** The prompt requires the exact reply NOT_FOUND when the passages don't answer the question or it rests on a false premise. This did most of the work (17 of 19 test refusals).
-3. **Citation check.** Every [Book C:V] is parsed; verses that don't exist or weren't in the context are stripped, and an answer with no valid citation is refused. In the evaluation runs the model never cited an invalid verse (160 of 160 cited verses valid across all 107 questions), so this layer never fired; it is tested with unit tests.
+1. **Score gate before the LLM.** Policy: the strictest threshold on the top rerank score that blocks **zero** answerable dev questions (threshold −7.98, re-tuned on the larger dev split; it was −8.935 on the first 107 questions). A question wrongly blocked here is lost, while one let through still faces the next two layers. Result: dev 13/28 out-of-scope caught, 0/86 wrongly blocked; **test 8/36 caught, 2/111 wrongly blocked** (zero on dev does not guarantee zero on test). The gate generalised poorly; it is a cheap pre-filter, not the main defence. The alternative (best dev balanced accuracy, threshold −4.082) caught 16/36 on test but wrongly blocked 7/111, so it was rejected.
+2. **Model refusal.** The prompt requires the exact reply NOT_FOUND when the passages don't answer the question or it rests on a false premise. This did most of the work (42 of 57 test refusals; 10 came from the score gate and 5 from references that don't exist).
+3. **Citation check.** Every [Book C:V] is parsed; verses that don't exist or weren't in the context are stripped, and an answer with no valid citation is refused. In the evaluation runs the model never cited an invalid verse (484 of 484 cited verses valid across all 303 questions at ±2, and 264 of 264 at ±0), so this layer never fired; it is tested with unit tests.
 
-Overall on test: **15/15 out-of-scope refused**; 4 of 45 answerable questions were refused (all by the model, because retrieval missed the needed verses).
+Overall on test: **41/41 out-of-scope refused**; 16 of 129 answerable questions were refused too (precision 0.719), mostly because retrieval missed the needed verses and the model correctly said NOT_FOUND; the gate itself wrongly blocked 2.
 
 ## 9. LLM: OpenAI gpt-6.2-sol
 
 - Chosen by the project owner for answer quality; $2 per 1M input tokens, $10 per 1M output (standard tier). Alternatives considered: a local 1–3B model via llama.cpp (free, but weaker at following the strict citation format and slow on CPU), and the cheaper gpt-6.1-terra.
-- Guardrails: on-disk response cache keyed by model + messages (reruns are free and reproducible), every call logged with tokens and cost, hard stop at $8 logged spend. The recorded answers ship in `eval/llm_replay.jsonl`, so `make eval` replays them for free.
-- **Measured cost of the two full evaluation runs: $0.4204** for 197 calls (177,541 input tokens, 6,535 output). ≈ $0.002 per answer, ~900 input tokens per call.
+- Guardrails: on-disk response cache keyed by model + messages (reruns are free and reproducible), every call logged with tokens and cost, hard stop at $8 logged spend (the expansion job ran with a $1.40 total stop). The recorded answers ship in `eval/llm_replay.jsonl`, so `make eval` replays them for free.
+- **Measured cost of all recorded evaluation runs: $1.1946** for 549 calls (502,222 input tokens, 19,018 output): $0.4204 for the first 107 questions, $0.7742 for the 196 added. ≈ $0.002 per answer, ~900 input tokens per call.
 
 ## 10. Faithfulness grading: free and local
 
@@ -91,9 +91,9 @@ Overall on test: **15/15 out-of-scope refused**; 4 of 45 answerable questions we
 
 ## 11. Evaluation design
 
-- 107 hand-written questions in 5 types, gold references verified against the database text by script.
-- Stratified dev/test split (47/60). All tuning on dev, reporting on test, plus "all" for the retrieval table.
-- Small sample: one test question = 0.022 Hit@5. The results are directional, not precise.
+- 303 hand-written questions in 5 types (92 direct, 74 topical, 34 reference, 31 multi, 72 out-of-scope), gold references verified against the database text by script (scripts/verify_questions.py); audit notes in eval/QUESTION_AUDIT.md.
+- Stratified dev/test split (133/170). All tuning on dev, reporting on test, plus "all" for the retrieval table. The original 107 keep their original split; the 196 added later were written without looking at any system output.
+- Sample size: one test question = 0.008 Hit@5 (was 0.022 with 45). Still not precise: differences under about 0.03 are noise.
 
 ## 12. UI and tooling
 

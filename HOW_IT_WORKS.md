@@ -52,11 +52,11 @@ The first searches are fast but rough. A **cross-encoder reranker** (ms-marco-Mi
 ## 7. Saying "not found"
 
 Three layers:
-1. **Score gate:** if even the best reranked verse scores very low, stop before calling the AI (saves money). I set the cutoff on the dev questions so it never blocked a real question there. On the test questions it only caught 1 of 14 off-topic questions, so it's a cheap pre-filter, not the main defence.
+1. **Score gate:** if even the best reranked verse scores very low, stop before calling the AI (saves money). I set the cutoff on the dev questions so it never blocked a real question there. On the test questions it only caught 8 of 36 off-topic questions, so it's a cheap pre-filter, not the main defence.
 2. **The model:** it must reply exactly NOT_FOUND when the verses don't answer the question. This caught most off-topic and false-premise questions.
 3. **Citation check:** see step 9.
 
-Result on the test set: all 15 off-topic / trick questions were refused; 41 of 45 real questions were answered.
+Result on the test set: all 41 off-topic / trick questions were refused; 113 of 129 real questions were answered.
 
 ## 8. Generation
 
@@ -70,8 +70,8 @@ After the model answers, code finds every [Book C:V], parses it (handling "1 Cor
 
 ## 10. Evaluation: how I know it works
 
-- **107 hand-written questions** of five types: direct facts, everyday-language topics, reference lookups, multi-verse, and off-topic/trick questions. Each real question has "gold" verses, checked by a script against the database.
-- **Dev/test split:** I made every choice using the 47 dev questions and report the 60 test questions I never tuned on. That's how you avoid fooling yourself.
+- **303 hand-written questions** of five types: direct facts, everyday-language topics, reference lookups, multi-verse, and off-topic/trick questions. Each real question has "gold" verses, checked by a script against the database.
+- **Dev/test split:** I made every choice using the 133 dev questions and report the 170 test questions I never tuned on. (I started with 107 questions and added 196 more later, written without looking at any system output. The numbers went down when I did that: Hit@5 went from 0.822 to 0.674. The bigger test is the more honest one.) That's how you avoid fooling yourself.
 - **Retrieval metrics:** **Hit@5** = did a right verse show up in the top 5? **Recall@10** = how many of the right verses are in the top 10? **MRR** = how high the first right verse ranks (1st = 1.0, 2nd = 0.5, ...).
 - **Ablation:** the same questions run through dense-only, keyword-only, hybrid and hybrid + rerank, with both chunking methods, so each part's contribution is measured.
 - **Faithfulness:** a small free "does A follow from B?" model (NLI) checks each answer sentence against its cited verses. It's strict with old English, so I also read the answers myself (results/SPOTCHECK.md).
@@ -81,7 +81,7 @@ After the model answers, code finds every [Book C:V], parses it (handling "1 Cor
 
 ## Where it's weak (say this before they ask)
 
-- Everyday-language topic questions are the hardest: Recall@10 0.303 on test.
+- Everyday-language topic questions are the hardest: Recall@10 0.315 on test.
 - Multi-verse lists (Ten Commandments) fail when no single verse ranks high enough.
 - The score gate barely helps; the model does most of the refusing.
 - The test set is small: one question moves Hit@5 by about 2 points.

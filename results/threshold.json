@@ -2,50 +2,50 @@
   "chunking": "verse_bsb",
   "rerank_model": "cross-encoder/ms-marco-MiniLM-L-6-v2",
   "policy": "strictest gate with zero false refusals on dev (chosen)",
-  "threshold": -8.9355,
+  "threshold": -7.98,
   "dev_gate_only": {
-    "tp": 6,
+    "tp": 13,
     "fp": 0,
-    "fn": 4,
-    "tn": 30,
+    "fn": 15,
+    "tn": 86,
     "precision": 1.0,
-    "recall": 0.6,
-    "f1": 0.7499999999999999,
-    "balanced_accuracy": 0.8
+    "recall": 0.4642857142857143,
+    "f1": 0.6341463414634146,
+    "balanced_accuracy": 0.7321428571428572
   },
   "test_gate_only": {
-    "tp": 1,
-    "fp": 0,
-    "fn": 13,
-    "tn": 39,
-    "precision": 1.0,
-    "recall": 0.07142857142857142,
-    "f1": 0.13333333333333333,
-    "balanced_accuracy": 0.5357142857142857
+    "tp": 8,
+    "fp": 2,
+    "fn": 28,
+    "tn": 109,
+    "precision": 0.8,
+    "recall": 0.2222222222222222,
+    "f1": 0.3478260869565218,
+    "balanced_accuracy": 0.602102102102102
   },
   "alternative_max_balanced_accuracy": {
-    "threshold": -1.4297,
+    "threshold": -4.0824,
     "dev_gate_only": {
-      "tp": 9,
-      "fp": 3,
-      "fn": 1,
-      "tn": 27,
-      "precision": 0.75,
-      "recall": 0.9,
-      "f1": 0.8181818181818182,
-      "balanced_accuracy": 0.9
+      "tp": 18,
+      "fp": 1,
+      "fn": 10,
+      "tn": 85,
+      "precision": 0.9473684210526315,
+      "recall": 0.6428571428571429,
+      "f1": 0.7659574468085106,
+      "balanced_accuracy": 0.8156146179401993
     },
     "test_gate_only": {
-      "tp": 9,
-      "fp": 9,
-      "fn": 5,
-      "tn": 30,
-      "precision": 0.5,
-      "recall": 0.6428571428571429,
-      "f1": 0.5625000000000001,
-      "balanced_accuracy": 0.7060439560439561
+      "tp": 16,
+      "fp": 7,
+      "fn": 20,
+      "tn": 104,
+      "precision": 0.6956521739130435,
+      "recall": 0.4444444444444444,
+      "f1": 0.5423728813559322,
+      "balanced_accuracy": 0.6906906906906907
     }
   },
-  "n_dev": 40,
-  "n_test": 53
+  "n_dev": 114,
+  "n_test": 147
 }
