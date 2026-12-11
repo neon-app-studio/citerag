@@ -1,17 +1,21 @@
 # One-command setup: make setup index eval app
 PY ?= .venv/bin/python
-UV_TORCH = --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple --index-strategy unsafe-best-match
 
-.PHONY: setup index eval eval-retrieval tune eval-e2e app test lint demo clean-models all
+.PHONY: setup index index-quick seed-cache eval eval-retrieval tune eval-e2e app test lint demo clean-models all
 
 all: setup index eval
 
-setup:  ## create .venv with CPU-only torch and install the package
-	uv venv --python 3.13 .venv
-	uv pip install --python $(PY) $(UV_TORCH) "torch==2.*" -e ".[dev]"
+setup:  ## create .venv from uv.lock (CPU-only torch on Linux) and install the package
+	uv sync --frozen --extra dev
 
-index:  ## export the corpus (read-only) and build verse + window indexes
-	$(PY) -m citerag.build_index verse window
+index:  ## export the corpus (read-only) and build all four indexes used by the evaluation (~16 min on 8 CPUs)
+	$(PY) -m citerag.build_index verse window verse_bsb window_bsb
+
+index-quick:  ## build only the index the app uses (verse + modern-translation search aid, ~6 min)
+	$(PY) -m citerag.build_index verse_bsb
+
+seed-cache:  ## load recorded model answers so the end-to-end eval replays for free
+	$(PY) scripts/seed_cache.py
 
 eval: eval-retrieval tune eval-e2e  ## full evaluation
 
@@ -21,7 +25,7 @@ eval-retrieval:  ## ablation table, no LLM calls
 tune:  ## pick the refusal threshold on the dev split
 	$(PY) -m citerag.evaluate tune
 
-eval-e2e:  ## end-to-end with the LLM (cached on disk), NLI faithfulness, cost
+eval-e2e: seed-cache  ## end-to-end: replays recorded answers (free); delete data/llm_cache first to call the API again
 	$(PY) -m citerag.evaluate e2e
 
 app:  ## local UI on http://localhost:8501
