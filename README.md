@@ -17,7 +17,7 @@ A small, complete retrieval-augmented generation (RAG) system. Ask a question in
 
 ## Why this dataset
 
-I'm not a religious person. I built this on the Bible texts because of the sheer volume of structured, public-domain data available: 31,102 verses in the KJV, with the same text available in many languages. **Every verse also has an exact address** (book, chapter and verse), so whether a citation is correct can be checked automatically by code instead of by eye. That makes it a good test bed for grounded, cited answers, the same problem companies face with legal, medical or policy documents.
+I'm not religious. I chose the Bible as a dataset for engineering reasons: it's one of the largest freely available, well-structured text collections in the world. The KJV alone has over 31,000 verses, it's public domain, and it exists in dozens of languages. Most importantly, every passage has an exact address (book, chapter, verse), so every citation this system produces can be checked automatically against ground truth. That turns "is the answer grounded?" from a judgment call into something measurable.
 
 ## How it works
 
