@@ -1,5 +1,9 @@
 # citerag: cited question answering over the King James Bible
 
+I'm not religious. I chose the Bible as a dataset for engineering reasons: it's one of the largest freely available, well-structured text collections in the world. The KJV alone has over 31,000 verses, it's public domain, and it exists in dozens of languages. Most importantly, every passage has an exact address (book, chapter, verse), so every citation this system produces can be checked automatically against ground truth. That turns "is the answer grounded?" from a judgment call into something measurable.
+
+Retrieval-Augmented Generation (RAG)
+
 A small, complete retrieval-augmented generation (RAG) system. Ask a question in plain English and get a short answer where **every sentence cites book, chapter and verse**. Code checks that each citation is real and came from the retrieved text. When the text doesn't support an answer, the system says **"Not found in the KJV text."**
 
 ![demo](docs/demo.gif)
@@ -14,10 +18,6 @@ A small, complete retrieval-augmented generation (RAG) system. Ask a question in
 | Answerable questions answered | | **113 / 129** (0.876) |
 | Citations pointing to a real, retrieved verse | | **1.000** (270 of 270 cited verses; nothing had to be stripped) |
 | OpenAI spend for everything recorded, both full runs (549 calls) | | **$1.19** |
-
-## Why this dataset
-
-I'm not religious. I chose the Bible as a dataset for engineering reasons: it's one of the largest freely available, well-structured text collections in the world. The KJV alone has over 31,000 verses, it's public domain, and it exists in dozens of languages. Most importantly, every passage has an exact address (book, chapter, verse), so every citation this system produces can be checked automatically against ground truth. That turns "is the answer grounded?" from a judgment call into something measurable.
 
 ## How it works
 
