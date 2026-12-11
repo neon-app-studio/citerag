@@ -1,7 +1,5 @@
 # citerag: cited question answering over the King James Bible
 
-*(working name)*
-
 A small, complete retrieval-augmented generation (RAG) system. Ask a question in plain English and get a short answer where **every sentence cites book, chapter and verse**. Code checks that each citation is real and came from the retrieved text. When the text doesn't support an answer, the system says **"Not found in the KJV text."**
 
 ![demo](docs/demo.gif)
@@ -19,9 +17,7 @@ A small, complete retrieval-augmented generation (RAG) system. Ask a question in
 
 ## Why this dataset
 
-The Bible was chosen purely as a dataset. It is large (31,102 verses in the KJV), public domain in most countries, available in many languages, and **every verse has an exact address**, so whether a citation is correct can be checked automatically by code instead of by eye. That makes it a good test bed for grounded, cited answers, the same problem companies face with legal, medical or policy documents.
-
-I'm not religious; I picked it for the data.
+I'm not a religious person. I built this on the Bible texts because of the sheer volume of structured, public-domain data available: 31,102 verses in the KJV, with the same text available in many languages. **Every verse also has an exact address** (book, chapter and verse), so whether a citation is correct can be checked automatically by code instead of by eye. That makes it a good test bed for grounded, cited answers, the same problem companies face with legal, medical or policy documents.
 
 ## How it works
 
