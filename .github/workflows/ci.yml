@@ -11,19 +11,19 @@ jobs:
     env:
       HF_HOME: ${{ github.workspace }}/.cache/hf
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
-      - name: Install (CPU-only torch)
-        run: |
-          uv venv --python 3.12 .venv
-          uv pip install --python .venv/bin/python --index-url https://download.pytorch.org/whl/cpu \
-            --extra-index-url https://pypi.org/simple --index-strategy unsafe-best-match "torch==2.*" -e ".[dev]"
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - name: Install (locked, CPU-only torch)
+        run: uv sync --frozen --extra dev --python 3.12
       - name: Lint
         run: .venv/bin/ruff check src tests app scripts
       - name: Unit tests
         run: .venv/bin/pytest -q
       - name: Cache models
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: .cache/hf
           key: hf-models-v1
