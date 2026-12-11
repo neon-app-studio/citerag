@@ -13,7 +13,7 @@ A small, complete retrieval-augmented generation (RAG) system. Ask a question in
 | Out-of-scope / false-premise questions refused | | **15 / 15** |
 | Answerable questions answered | | **41 / 45** (0.911) |
 | Citations pointing to a real, retrieved verse | | **1.000** (93 of 93 cited verses; nothing had to be stripped) |
-| Total OpenAI spend for the whole project | | **$0.42** |
+| OpenAI spend for both full evaluation runs (197 calls) | | **$0.42** |
 
 ## Why this dataset
 
@@ -55,18 +55,34 @@ Plain-English walkthrough of every step: [HOW_IT_WORKS.md](HOW_IT_WORKS.md). Why
 
 ## Quickstart
 
-Needs Python 3.11+, [uv](https://docs.astral.sh/uv/), ~2 GB disk for the env and ~0.5 GB for models (CPU only, no GPU).
+Needs Python 3.11+, [uv](https://docs.astral.sh/uv/), `make`, about 2 GB of disk for the environment and 0.5 GB for models (CPU only, no GPU). Dependencies are pinned in `uv.lock`.
 
 ```bash
-make setup                      # .venv with CPU-only torch
-export OPENAI_API_KEY=...       # only needed for answers (see .env.example)
-make index                      # export corpus + build indexes (~10 min on 8 CPUs)
-make eval                       # retrieval ablation (free), threshold tuning (free), end-to-end (paid, cached)
-make app                        # http://localhost:8501
-make test lint                  # unit tests + ruff
+make setup         # .venv from uv.lock (CPU-only torch on Linux)
+make index         # export the corpus (read-only) and build the four indexes the evaluation compares
+make eval          # retrieval ablation (free), threshold tuning (free), end-to-end (replays recorded answers, free)
+make test lint     # unit tests + ruff
+make app           # http://localhost:8501   (new questions need OPENAI_API_KEY, see below)
 ```
 
-The corpus path is set by `CITERAG_SOURCE` (default: the Honest Verse SQLite file; a generic `jsonl:` loader also exists). LLM calls are cached on disk (`data/llm_cache/`) and logged with token counts and cost (`results/llm_usage.jsonl`). A hard stop refuses new calls once logged spend reaches $8.
+`make index-quick` builds only the one index the app uses (verse + search aid) if you just want to try the app.
+
+### Getting the text
+
+The repo does not ship the Bible text (see [DATA_LICENSE.md](DATA_LICENSE.md)). `make index` reads it from an SQLite file laid out like the Honest Verse app database:
+
+- `books(ord, code, name)`: `ord` is the book order (1 = Genesis), `code` a short code such as `GEN`.
+- `verses(tr, book, chapter, verse, text)`: one row per verse; `tr` is the translation label (`KJV` for the corpus, `BSB` for the search aid) and `book` is `books.ord`.
+
+Put the file at `data/source/honest-verse.sqlite`, or point `CITERAG_SOURCE` at it (`sqlite:/path/to/file.sqlite#KJV`, as an environment variable or in `.env`). It is opened read-only. A plain KJV file can also be used through the generic `jsonl:<path>` loader (one JSON object per line with `book`, `book_name`, `book_ord`, `chapter`, `verse`, `text`). That route has no second translation for the search aid, so build the plain verse index only (`python -m citerag.build_index verse`, then set `CITERAG_CHUNKING=verse`); it scores lower, see the ablation.
+
+### Answers, the API key and cost
+
+Retrieval, reranking and the faithfulness grader run locally. Only answer generation calls OpenAI, so only that needs `OPENAI_API_KEY` (copy `.env.example` to `.env`, or export it). Without a key the app starts and shows a clear message when a question needs a new answer.
+
+`make eval` replays the 197 model answers recorded for the reported results (`eval/llm_replay.jsonl`, loaded into `data/llm_cache/` by `make seed-cache`), so it is free and needs no key. To call the API again, delete `data/llm_cache/` first (about $0.42 for the full set; model output can differ slightly from the recorded run). Every real call is logged with token counts and cost in `results/llm_usage.jsonl` (override the path with `CITERAG_USAGE_LOG`), and a hard stop refuses new calls once logged spend reaches $8. Questions are limited to 1,000 characters.
+
+Latency columns (ms/query, p50/p95) depend on the machine; the numbers in this README were measured on an 8-CPU Linux box. Every other metric is deterministic and reproduces exactly.
 
 ## Evaluation
 
@@ -175,7 +191,7 @@ Threshold -8.935 (strictest gate with zero false refusals on dev (chosen)).
 Test split: 60 questions (45 answerable, 15 out-of-scope). Refusal confusion at ±2: {'tp': 15, 'fp': 4, 'fn': 0, 'tn': 41}; at ±0: {'tp': 15, 'fp': 7, 'fn': 0, 'tn': 38}.
 Refusal reasons at ±2 (test): {'answered': 41, 'model_not_found': 17, 'low_retrieval_score': 1, 'reference_not_in_text': 1}.
 
-### LLM cost (every paid call this project made)
+### LLM cost (every paid call made by the two evaluation runs)
 
 | API calls | Input tokens | Output tokens | Cost (USD, 2 per 1M in, 10 per 1M out) | Mean per call |
 |---|---|---|---|---|
@@ -189,7 +205,7 @@ Refusal reasons at ±2 (test): {'answered': 41, 'model_not_found': 17, 'low_retr
 
 ## Limitations
 
-- English KJV only. Other Honest Verse translations and languages are not indexed yet (the loader is corpus-agnostic).
+- English KJV only. Other Honest Verse translations and languages are not indexed yet (the loader is corpus-agnostic). A question in another language is not rejected: the model may answer in that language, so its quotes are then translations of the KJV text. The "Cited verses" panel always shows the exact KJV wording.
 - Eval set is small and written by the project author; gold lists for topical questions are incomplete.
 - The search aid uses a second translation (BSB) to match modern wording; answers stay KJV-only.
 - The reranker (ms-marco-MiniLM) was trained on web search, not archaic English; its scores separate in-scope from out-of-scope poorly.
@@ -198,17 +214,18 @@ Refusal reasons at ±2 (test): {'answered': 41, 'model_not_found': 17, 'low_retr
 
 ## Cost
 
-Retrieval, reranking, embeddings and faithfulness grading run locally and cost nothing. The only paid part is answer generation with gpt-6.2-sol ($2 per 1M input tokens, $10 per 1M output tokens, standard tier). Everything in this repo, including two full end-to-end evaluation runs, cost **$0.4204** for 197 API calls (177,541 input + 6,535 output tokens), about $0.002 per answer. Reruns are served from the cache for free.
+Retrieval, reranking, embeddings and faithfulness grading run locally and cost nothing. The only paid part is answer generation with gpt-6.2-sol ($2 per 1M input tokens, $10 per 1M output tokens, standard tier). The two full end-to-end evaluation runs cost **$0.4204** for 197 API calls (177,541 input + 6,535 output tokens), about $0.002 per answer. Reruns are served from the cache for free.
 
 ## Project layout
 
 ```
 src/citerag/      corpus loader, chunking, indexes, retrieval, refs parser, citations, pipeline, LLM, eval
 app/app.py        Streamlit UI
-eval/             questions.jsonl (107 items, dev/test split)
+eval/             questions.jsonl (107 items, dev/test split), llm_replay.jsonl (recorded model answers)
 results/          measured results (JSON/CSV/JSONL), RESULTS.md, SPOTCHECK.md, llm_usage.jsonl
-scripts/          CI smoke eval, demo recorder, report generator
+scripts/          CI smoke eval, demo recorder, report generator, cache seeding
 tests/            pytest unit tests + a 12-chapter KJV fixture
+QA_REPORT.md      what was tested before release, what was fixed, what is still open
 ```
 
 ## License

@@ -60,7 +60,7 @@ Result on the test set: all 15 off-topic / trick questions were refused; 41 of 4
 
 ## 8. Generation
 
-The question and the found verses go to **gpt-6.2-sol** (OpenAI). The instructions: use only these verses, end every sentence with a citation like [John 3:16], keep it short, or reply NOT_FOUND. Every call is cached on disk (a rerun costs nothing), logged with token counts and cost, and blocked once spending reaches $8. The whole project cost $0.42.
+The question and the found verses go to **gpt-6.2-sol** (OpenAI). The instructions: use only these verses, end every sentence with a citation like [John 3:16], keep it short, or reply NOT_FOUND. Every call is cached on disk (a rerun costs nothing), logged with token counts and cost, and blocked once spending reaches $8. The two full evaluation runs cost $0.42 in total.
 
 ## 9. Citation checking
 
@@ -77,7 +77,7 @@ After the model answers, code finds every [Book C:V], parses it (handling "1 Cor
 - **Faithfulness:** a small free "does A follow from B?" model (NLI) checks each answer sentence against its cited verses. It's strict with old English, so I also read the answers myself (results/SPOTCHECK.md).
 - **Refusals:** precision (when it refuses, was that right?) and recall (did it refuse every off-topic question?).
 
-> "Every number in the README was measured on a held-out test set, including the ones that look bad."
+> "The headline numbers were measured on a held-out test set that I never tuned on, including the ones that look bad."
 
 ## Where it's weak (say this before they ask)
 

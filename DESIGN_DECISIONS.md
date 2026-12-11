@@ -81,8 +81,8 @@ Overall on test: **15/15 out-of-scope refused**; 4 of 45 answerable questions we
 ## 9. LLM: OpenAI gpt-6.2-sol
 
 - Chosen by the project owner for answer quality; $2 per 1M input tokens, $10 per 1M output (standard tier). Alternatives considered: a local 1–3B model via llama.cpp (free, but weaker at following the strict citation format and slow on CPU), and the cheaper gpt-6.1-terra.
-- Guardrails: on-disk response cache keyed by model + messages (reruns are free and reproducible), every call logged with tokens and cost, hard stop at $8 logged spend.
-- **Measured cost for the entire project: $0.4204** for 197 calls (177,541 input tokens, 6,535 output). ≈ $0.002 per answer, ~900 input tokens per call.
+- Guardrails: on-disk response cache keyed by model + messages (reruns are free and reproducible), every call logged with tokens and cost, hard stop at $8 logged spend. The recorded answers ship in `eval/llm_replay.jsonl`, so `make eval` replays them for free.
+- **Measured cost of the two full evaluation runs: $0.4204** for 197 calls (177,541 input tokens, 6,535 output). ≈ $0.002 per answer, ~900 input tokens per call.
 
 ## 10. Faithfulness grading: free and local
 
@@ -97,4 +97,4 @@ Overall on test: **15/15 out-of-scope refused**; 4 of 45 answerable questions we
 
 ## 12. UI and tooling
 
-Streamlit (one file, shows answer, cited verses, retrieved passages with every stage's score). Gradio was the alternative; Streamlit's table and layout needed less code. Tooling: uv, ruff, pytest (34 tests), GitHub Actions (lint, tests, retrieval smoke eval on a 12-chapter fixture with no secrets and no LLM calls).
+Streamlit (one file, shows answer, cited verses, retrieved passages with every stage's score). Gradio was the alternative; Streamlit's table and layout needed less code. Tooling: uv, ruff, pytest (54 tests), GitHub Actions (lint, tests, retrieval smoke eval on a 12-chapter fixture with no secrets and no LLM calls).

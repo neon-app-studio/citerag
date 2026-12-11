@@ -87,7 +87,7 @@ def main() -> None:
     use = [json.loads(x) for x in (RES / "llm_usage.jsonl").open() if x.strip()]
     pin, pout = sum(u["prompt_tokens"] for u in use), sum(u["completion_tokens"] for u in use)
     cost = sum(u["cost_usd"] for u in use)
-    out.append("### LLM cost (every paid call this project made)\n")
+    out.append("### LLM cost (every paid call made by the two evaluation runs)\n")
     out.append("| API calls | Input tokens | Output tokens | Cost (USD, 2 per 1M in, 10 per 1M out) | Mean per call |")
     out.append("|---|---|---|---|---|")
     out.append(f"| {len(use)} | {pin:,} | {pout:,} | {USD}{cost:.4f} | {USD}{cost / len(use):.5f} |")

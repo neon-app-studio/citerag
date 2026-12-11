@@ -87,7 +87,7 @@ Threshold -8.935 (strictest gate with zero false refusals on dev (chosen)).
 Test split: 60 questions (45 answerable, 15 out-of-scope). Refusal confusion at ±2: {'tp': 15, 'fp': 4, 'fn': 0, 'tn': 41}; at ±0: {'tp': 15, 'fp': 7, 'fn': 0, 'tn': 38}.
 Refusal reasons at ±2 (test): {'answered': 41, 'model_not_found': 17, 'low_retrieval_score': 1, 'reference_not_in_text': 1}.
 
-### LLM cost (every paid call this project made)
+### LLM cost (every paid call made by the two evaluation runs)
 
 | API calls | Input tokens | Output tokens | Cost (USD, 2 per 1M in, 10 per 1M out) | Mean per call |
 |---|---|---|---|---|
