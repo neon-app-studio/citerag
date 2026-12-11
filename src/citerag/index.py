@@ -13,6 +13,7 @@ import numpy as np
 from . import config
 from .chunking import Chunk, make_chunks
 from .corpus import Corpus
+from .errors import SetupError
 
 _TOKEN = re.compile(r"[a-z0-9]+")
 STOPWORDS = frozenset(
@@ -64,6 +65,9 @@ def build(corpus: Corpus, kind: str, embedder=None, batch_size: int = 64,
 
 
 def load_chunks(kind: str) -> list[Chunk]:
+    if not (index_dir(kind) / "chunks.jsonl").is_file():
+        raise SetupError(f"Search index '{kind}' not found at {index_dir(kind)}. Run: make index (all four "
+                         "indexes, needed for the full evaluation) or make index-quick (the one the app uses).")
     chunks = []
     with (index_dir(kind) / "chunks.jsonl").open(encoding="utf-8") as f:
         for line in f:

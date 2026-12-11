@@ -8,6 +8,8 @@ import sqlite3
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from .errors import SetupError
+
 PILCROW = "\u00b6"
 _WS = re.compile(r"\s+")
 
@@ -72,6 +74,12 @@ class Corpus:
 
 def load_sqlite(db_path: str | Path, translation: str = "KJV") -> Corpus:
     """Read one translation from an Honest Verse style SQLite file, strictly read-only."""
+    if not Path(db_path).is_file():
+        raise SetupError(
+            f"Bible database not found: {db_path}\n"
+            "Put an Honest Verse style SQLite file there, or point CITERAG_SOURCE at one "
+            "(sqlite:<path>#KJV) or at a jsonl file (jsonl:<path>). See 'Getting the text' in the README."
+        )
     uri = f"file:{Path(db_path).resolve()}?mode=ro"
     con = sqlite3.connect(uri, uri=True)
     try:
@@ -81,8 +89,12 @@ def load_sqlite(db_path: str | Path, translation: str = "KJV") -> Corpus:
             "WHERE v.tr = ? ORDER BY b.ord, v.chapter, v.verse",
             (translation,),
         ).fetchall()
+    except sqlite3.DatabaseError as e:
+        raise SetupError(f"{db_path} is not a usable Honest Verse style database ({e}). See the README.") from e
     finally:
         con.close()
+    if not rows:
+        raise SetupError(f"Translation '{translation}' has no verses in {db_path}.")
     return _build(rows, translation)
 
 

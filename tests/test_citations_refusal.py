@@ -71,3 +71,19 @@ def test_grounded_answer_passes(corpus):
     c0 = verse_chunks(corpus)[0]
     r = _pipe(corpus, 5.0, f"It says this [{c0.label}].").answer("What is said?")
     assert not r.refused and r.citations["valid"] == [c0.uids[0]]
+
+
+def test_empty_and_whitespace_questions_never_reach_the_model(corpus):
+    p = _pipe(corpus, 5.0, "anything")
+    for q in ("", "   ", "\n\t"):
+        r = p.answer(q)
+        assert r.refused and r.reason == "empty_question"
+    assert p.llm.calls == 0
+
+
+def test_overlong_question_is_rejected_without_a_model_call(corpus):
+    from citerag import config
+
+    p = _pipe(corpus, 5.0, "anything")
+    r = p.answer("love " * config.MAX_QUESTION_CHARS)
+    assert r.refused and r.reason == "question_too_long" and p.llm.calls == 0

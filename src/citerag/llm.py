@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import time
 from pathlib import Path
 
 from . import config
+from .errors import SetupError
 
 
 class BudgetExceeded(RuntimeError):
@@ -36,7 +38,11 @@ class LLM:
         if self._client is None:
             from openai import OpenAI
 
-            self._client = OpenAI()  # reads OPENAI_API_KEY from the environment
+            key = os.environ.get("OPENAI_API_KEY", "").strip()
+            if not key or key.endswith("..."):
+                raise SetupError("OPENAI_API_KEY is not set. Export it or put it in .env "
+                                 "(see .env.example). Answers already in data/llm_cache are served without a key.")
+            self._client = OpenAI(api_key=key)  # reads OPENAI_API_KEY from the environment
         return self._client
 
     def complete(self, messages: list[dict], max_tokens: int = 600) -> tuple[str, dict]:

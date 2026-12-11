@@ -9,6 +9,7 @@ from dataclasses import asdict, dataclass, field
 from . import config
 from .citations import check, strip_bad_citations
 from .corpus import Corpus
+from .errors import SetupError
 from .refs import RefParser
 from .retrieve import Hit, Retriever
 
@@ -130,6 +131,15 @@ class Pipeline:
 
     def answer(self, question: str) -> Result:
         t0 = time.perf_counter()
+        stripped = question.strip()
+        if not stripped or len(stripped) > config.MAX_QUESTION_CHARS:
+            res = Result(question[:200], "", True, "", "none", None)
+            if stripped:
+                res.answer = f"Question too long (limit {config.MAX_QUESTION_CHARS} characters)."
+                res.reason = "question_too_long"
+            else:
+                res.answer, res.reason = "Type a question first.", "empty_question"
+            return self._done(res, t0)
         hits, route, missing = self.retrieve(question)
         t_ret = (time.perf_counter() - t0) * 1000
         top = hits[0].score if hits else None
@@ -173,5 +183,10 @@ def load_default(with_llm: bool = True) -> Pipeline:
     from .corpus import load_jsonl
     from .llm import LLM
 
-    corpus = load_jsonl(config.DATA_DIR / "corpus" / f"{config.CORPUS_LABEL.lower()}.jsonl", config.CORPUS_LABEL)
+    corpus_file = config.DATA_DIR / "corpus" / f"{config.CORPUS_LABEL.lower()}.jsonl"
+    index_file = config.DATA_DIR / "index" / config.CHUNKING / "chunks.jsonl"
+    if not corpus_file.is_file() or not index_file.is_file():
+        raise SetupError(f"Search index '{config.CHUNKING}' not found under {config.DATA_DIR}. "
+                         "Build it first: make index (or make index-quick). See the README quickstart.")
+    corpus = load_jsonl(corpus_file, config.CORPUS_LABEL)
     return Pipeline(corpus, Retriever(config.CHUNKING), LLM() if with_llm else None)

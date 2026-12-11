@@ -11,6 +11,7 @@ import sys
 
 from . import config
 from .corpus import load_search_aid, load_source
+from .errors import SetupError
 from .index import build, load_embedder
 
 AIDS = {"bsb": "BSB"}
@@ -25,10 +26,17 @@ def main(kinds: list[str]) -> None:
     for kind in kinds:
         aid = None
         if "_" in kind:
-            db = config.CORPUS_SOURCE.partition(":")[2].partition("#")[0]
+            kind_src, _, rest = config.CORPUS_SOURCE.partition(":")
+            if kind_src != "sqlite":
+                raise SetupError(f"Index '{kind}' needs a second translation, which is read from an SQLite source. "
+                                 "Build the plain 'verse' / 'window' indexes, or use an SQLite CITERAG_SOURCE.")
+            db = rest.partition("#")[0]
             aid = load_search_aid(db, AIDS[kind.split("_", 1)[1]])
         print("index", build(corpus, kind, emb, aid=aid), flush=True)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:] or ["verse", "window", "verse_bsb", "window_bsb"])
+    try:
+        main(sys.argv[1:] or ["verse", "window", "verse_bsb", "window_bsb"])
+    except SetupError as e:
+        sys.exit(f"error: {e}")

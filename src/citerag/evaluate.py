@@ -15,6 +15,7 @@ import time
 
 from . import config
 from .corpus import load_jsonl
+from .errors import SetupError
 from .metrics import (
     best_threshold,
     gate_threshold,
@@ -228,9 +229,12 @@ def resummarize(neighbors: int) -> None:
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "retrieval"
-    if cmd == "resummarize":
-        resummarize(int(sys.argv[2]))
-    elif cmd == "e2e" and len(sys.argv) > 2:
-        e2e(neighbors=int(sys.argv[2]))
-    else:
-        {"retrieval": retrieval, "tune": tune, "e2e": e2e}[cmd]()
+    try:
+        if cmd == "resummarize":
+            resummarize(int(sys.argv[2]))
+        elif cmd == "e2e" and len(sys.argv) > 2:
+            e2e(neighbors=int(sys.argv[2]))
+        else:
+            {"retrieval": retrieval, "tune": tune, "e2e": e2e}[cmd]()
+    except SetupError as e:
+        sys.exit(f"error: {e}")
