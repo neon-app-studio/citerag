@@ -53,7 +53,7 @@ On dev: Hit@5 0.611 → 0.667. Cost: index build time 81 s → 317 s; query late
 | + reference router | **0.622** | **0.822** | **0.715** | 336 |
 
 - **BM25** catches exact names and rare words (Melchizedek, gopher wood); **dense** catches meaning. **Reciprocal Rank Fusion** merges the two rankings by rank only (score = Σ 1/(60 + rank)), so their incompatible score scales don't matter and there are no weights to tune.
-- **Cross-encoder rerank** (cross-encoder/ms-marco-MiniLM-L-6-v2, 22M params): reads question and verse together, which is more accurate than comparing two separate vectors. Applied to the top 30 fused candidates only, since it is ~5× slower per candidate. It mostly improves the *order* (Hit@1 +0.111, MRR +0.081 on test) rather than Hit@5.
+- **Cross-encoder rerank** (cross-encoder/ms-marco-MiniLM-L-6-v2, 22M params): reads question and verse together, which is more accurate than comparing two separate vectors. Applied to the top 30 fused candidates only, because it is slow: it took query time from 70 to 310 ms in this setup. It mostly improves the *order* (Hit@1 +0.111, MRR +0.081 on test) rather than Hit@5.
 - **Reference router:** "Romans 8:28" or "Phil 4:13" is parsed (book aliases, ordinals, ranges) and fetched directly; reference questions hit 1.000. A reference to a verse that doesn't exist ("Genesis 51:1") is refused without any model call. Chapter-only references ("Psalm 23") add that chapter's verses to the reranker's pool.
 - Honest note: on the 12-chapter CI fixture (18 questions), reranking *lowered* Hit@5 (0.778 → 0.722). The reranker was trained on web search and is not tuned for archaic text; the full-corpus gain is real but modest.
 
