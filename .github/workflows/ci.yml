@@ -1,0 +1,31 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HF_HOME: ${{ github.workspace }}/.cache/hf
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Install (CPU-only torch)
+        run: |
+          uv venv --python 3.12 .venv
+          uv pip install --python .venv/bin/python --index-url https://download.pytorch.org/whl/cpu \
+            --extra-index-url https://pypi.org/simple --index-strategy unsafe-best-match "torch==2.*" -e ".[dev]"
+      - name: Lint
+        run: .venv/bin/ruff check src tests app scripts
+      - name: Unit tests
+        run: .venv/bin/pytest -q
+      - name: Cache models
+        uses: actions/cache@v4
+        with:
+          path: .cache/hf
+          key: hf-models-v1
+      - name: Small retrieval eval on the fixture corpus (no LLM, no secrets)
+        run: .venv/bin/python scripts/ci_retrieval_eval.py --min-hit5 0.65
